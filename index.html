@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FF UID Checker</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#111827;color:#f9fafb;max-width:460px;margin:0 auto;padding:24px 14px}
+h1{font-size:22px;text-align:center}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+nav button{flex:1;padding:10px;background:#1f2937;color:#f9fafb;white-space:nowrap}
+nav button.on{background:#f59e0b;color:#111827}
+button,input,select{font-size:15px;border:0;border-radius:10px;box-sizing:border-box}
+button{cursor:pointer;font-weight:700}
+input,select,#go{width:100%;padding:13px;margin-top:10px}
+#go{background:#f59e0b}
+#out{margin-top:16px}
+.card{margin-bottom:12px;background:#1f2937;border-radius:10px;padding:12px;overflow-wrap:anywhere}
+.card h2{font-size:16px;margin:0 0 8px;color:#f59e0b}
+.row{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
+.row span:first-child{color:#9ca3af}
+.row span:last-child{text-align:right}
+.card img{width:100%;border-radius:8px}
+small{display:block;text-align:center;color:#9ca3af;margin-top:24px}
+</style>
+</head>
+<body>
+<h1>Free Fire UID Checker</h1>
+<nav id="tabs"></nav>
+<form id="f">
+<select id="region"><option>BD</option><option>IND</option><option>SG</option><option>TH</option><option>VN</option><option>TW</option></select>
+<input id="val">
+<button id="go">Check</button>
+</form>
+<div id="out"></div>
+<small>এটি Garena-র অফিসিয়াল সাইট নয়। কোনো পাসওয়ার্ড চাওয়া হয় না।</small>
+<script>
+const $=id=>document.getElementById(id), out=$('out');
+const tabs={all:['UID চেক','UID লিখুন'],search:['নাম খোঁজ','প্লেয়ারের নাম লিখুন'],banner:['ইভেন্ট','']};
+let tab='all', run=0;
+
+function card(title,rows){
+  const c=document.createElement('div');c.className='card';
+  const h=document.createElement('h2');h.textContent=title;c.append(h);
+  for(const [k,v] of rows){
+    if(v===undefined||v===null||v==='')continue;
+    const r=document.createElement('div');r.className='row';
+    for(const t of [k,v]){const x=document.createElement('span');x.textContent=t;r.append(x)}
+    c.append(r);
+  }
+  out.append(c);return c;
+}
+const day=s=>s?new Date(s*1000).toLocaleDateString('en-GB'):'';
+
+const views={
+  info(d){
+    const a=d.AccountInfo;if(!a)return false;
+    card('প্লেয়ার',[['নাম',a.AccountName],['UID',a.AccountId],['লেভেল',a.AccountLevel],['রিজিয়ন',a.AccountRegion],['লাইক',a.AccountLikes],['টাইটেল',a.Title],['অ্যাকাউন্ট খোলা',a.AccountCreateTime],['শেষ লগইন',a.AccountLastLogin]]);
+    card('র‍্যাংক',[['BR পয়েন্ট',a.BrRankPoint],['CS পয়েন্ট',a.CsRankPoint]]);
+    const g=d.GuildInfo;if(g&&g.GuildName)card('গিল্ড',[['নাম',g.GuildName],['আইডি',g.GuildID],['লেভেল',g.GuildLevel],['সদস্য',g.GuildMember+'/'+g.GuildCapacity]]);
+    const p=d.petInfo;if(p&&p.name)card('পেট',[['নাম',p.name],['লেভেল',p.level]]);
+    card('অন্যান্য',[['ক্রেডিট স্কোর',d.creditScoreInfo?.CreditScore],['স্কিল',d.AccountProfileInfo?.EquippedSkills?.join(', ')]]);
+  },
+  stats(d){
+    let found=false;
+    for(const [key,title] of [['solostats','সোলো'],['duostats','ডুও'],['quadstats','স্কোয়াড']]){
+      const s=d[key];if(!s||!s.gamesplayed)continue;found=true;
+      const x=s.detailedstats||{}, deaths=x.deaths||0;
+      card(title,[['ম্যাচ',s.gamesplayed],['জয়',s.wins||0],['উইন রেট',((s.wins||0)*100/s.gamesplayed).toFixed(1)+'%'],['কিল',s.kills||0],['K/D',deaths?((s.kills||0)/deaths).toFixed(2):''],['হেডশট কিল',x.headshotkills],['সর্বোচ্চ কিল',x.highestkills]]);
+    }
+    return found;
+  },
+  bancheck(d){
+    const b=d.BanCheckResult;if(!b)return false;
+    card(b.is_banned?'ব্যান করা আছে':'ব্যান নেই',[['নাম',b.player_name],['UID',b.player_id],['রিজিয়ন',b.region],['ব্যানের মেয়াদ',b.ban_period]]);
+  },
+  duo(d){
+    if(!d.partner)return false;
+    card('ডুও',[['প্লেয়ার',d.user?.nickname],['পার্টনার',d.partner.nickname],['পার্টনার UID',d.partner_uid],['ডুও লেভেল',d.duo_level],['স্কোর',d.duo_score],['সক্রিয় দিন',d.active_days],['শুরু',d.created_at]]);
+  },
+  guild(d){
+    const g=d.GuildInfoResponse?.GuildInfo;if(!g)return false;
+    card(g.GuildName,[['আইডি',g.GuildId],['লিডার UID',g.GuildLeaderUID],['লেভেল',g.GuildLevel],['সদস্য',g.GuildCurrentMembers+'/'+g.GuildCapacity],['রিজিয়ন',g.GuildRegion],['তৈরি',day(g.GuildCreateTime)],['স্লোগান',g.GuildSlogan?.replace(/\[[0-9A-Fa-f]{6}\]|\[[BCIbci]\]/g,'')]]);
+  },
+  search(d){
+    if(!d.infos?.length)return false;
+    for(const p of d.infos)card(p.nickname,[['UID',p.accountid],['লেভেল',p.level],['রিজিয়ন',p.region],['লাইক',p.liked],['গিল্ড',p.clanname],['শেষ লগইন',day(p.lastloginat)]]);
+  },
+  banner(d){
+    if(!Array.isArray(d)||!d.length)return false;
+    for(const b of d){
+      const c=card(b.Title,[['শেষ',day(b.End)]]);
+      if(String(b.Url).startsWith('https://')){const i=document.createElement('img');i.src=b.Url;i.alt=b.Title;i.loading='lazy';c.append(i)}
+    }
+  }
+};
+
+function pick(name){
+  tab=name;run++;out.textContent='';$('go').disabled=false;$('val').value='';
+  for(const b of $('tabs').children)b.className=b.dataset.tab===name?'on':'';
+  $('val').hidden=name==='banner';$('val').placeholder=tabs[name][1];
+  $('val').inputMode=name==='search'?'text':'numeric';
+}
+for(const name in tabs){
+  const b=document.createElement('button');b.type='button';b.textContent=tabs[name][0];b.dataset.tab=name;
+  b.onclick=()=>pick(name);$('tabs').append(b);
+}
+pick('all');
+
+async function get(name,params){
+  try{
+    const r=await fetch('/api/'+name+'?'+new URLSearchParams(params)), d=await r.json();
+    return r.ok?{d}:{error:d.error};
+  }catch{return {error:'সমস্যা হয়েছে, আবার চেষ্টা করুন'}}
+}
+function show(name,res){
+  if(res.error)card(tabs[name]?.[0]||labels[name],[['সমস্যা',res.error]]);
+  else if(views[name](res.d)===false)card(tabs[name]?.[0]||labels[name],[['ফলাফল','কোনো তথ্য নেই']]);
+}
+const labels={info:'প্রোফাইল',bancheck:'ব্যান চেক',stats:'স্ট্যাটস',duo:'ডুও',guild:'গিল্ড'};
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const me=++run,name=tab,v=$('val').value.trim(),region=$('region').value;
+  out.textContent='খোঁজা হচ্ছে...';$('go').disabled=true;
+  if(name!=='all'){
+    const res=await get(name,{region,[name==='search'?'keyword':'uid']:v});
+    if(me!==run)return;
+    out.textContent='';show(name,res);
+  }else{
+    const q={region,uid:v};
+    const info=await get('info',q);
+    if(me!==run)return;
+    out.textContent='';show('info',info);
+    if(!info.error&&info.d.AccountInfo){
+      const gid=info.d.GuildInfo?.GuildID;
+      const list=['bancheck','stats','duo'];
+      const jobs=list.map(n=>get(n,q));
+      if(gid){list.push('guild');jobs.push(get('guild',{region,uid:gid}))}
+      const all=await Promise.all(jobs);
+      if(me!==run)return;
+      // প্রোফাইলে গিল্ডের কার্ড আগেই আছে, পুরো তথ্য এলে সেটি বাদ
+      if(gid&&all[list.indexOf('guild')].d)[...out.children].find(c=>c.firstChild.textContent==='গিল্ড')?.remove();
+      list.forEach((n,i)=>show(n,all[i]));
+    }
+  }
+  $('go').disabled=false;
+};
+</script>
+</body>
+</html>
